@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPPS KDKMP — Sistem Pendataan Penyaluran Barang Bersubsidi</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-active {
+      background-color: #b91c1c;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(185, 28, 28, 0.25);
+    }
+    .tab-inactive {
+      color: #475569;
+      background-color: transparent;
+    }
+    .tab-inactive:hover {
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .item-card-selected {
+      border-color: #b91c1c;
+      background-color: #fef2f2;
+      box-shadow: 0 0 0 1px #b91c1c;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-700 to-red-600 flex items-center justify-center text-white font-bold shadow-sm shrink-0">
+          <i data-lucide="package-check" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">SPPS KDKMP</h1>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200">
+              Merah Putih
+            </span>
+          </div>
+          <p id="header-coop-name" class="text-xs text-slate-500 truncate">Koperasi Desa/Kelurahan Merah Putih — Unit Penyaluran</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-open-coop-modal" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">
+          <i data-lucide="settings-2" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Identitas Koperasi</span>
+        </button>
+        <button id="btn-export-header" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition cursor-pointer">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Export Excel</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pb-2.5">
+      <nav class="flex items-center gap-1.5 overflow-x-auto" aria-label="Navigasi Utama">
+        <button type="button" data-tab="input" class="nav-tab tab-active inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap cursor-pointer">
+          <i data-lucide="clipboard-plus" class="w-4 h-4"></i>
+          <span>Input Data</span>
+        </button>
+        <button type="button" data-tab="rekap" class="nav-tab tab-inactive inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap cursor-pointer">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          <span>Daftar &amp; Rekap</span>
+          <span id="badge-total-records" class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700 font-bold">0</span>
+        </button>
+        <button type="button" data-tab="barang" class="nav-tab tab-inactive inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap cursor-pointer">
+          <i data-lucide="boxes" class="w-4 h-4"></i>
+          <span>Master Barang</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Quick Summary Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm col-span-2 lg:col-span-1">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>Total Penerima</span>
+          <i data-lucide="users" class="w-4 h-4 text-red-600"></i>
+        </div>
+        <div id="stat-total-penerima" class="mt-1.5 text-2xl font-bold text-slate-900">0</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Transaksi tercatat</div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>Minyak Goreng</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+        </div>
+        <div id="stat-minyak" class="mt-1.5 text-xl font-bold text-slate-900">0 <span class="text-xs font-normal text-slate-500">L</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">MinyaKita</div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>Beras SPHP</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        </div>
+        <div id="stat-sphp" class="mt-1.5 text-xl font-bold text-slate-900">0 <span class="text-xs font-normal text-slate-500">Sak</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Kemasan 5 kg</div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>Gas LPG 3 kg</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+        </div>
+        <div id="stat-lpg" class="mt-1.5 text-xl font-bold text-slate-900">0 <span class="text-xs font-normal text-slate-500">Tbg</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Subsidi 3 kg</div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>Pupuk Subsidi</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-violet-500"></span>
+        </div>
+        <div id="stat-pupuk" class="mt-1.5 text-xl font-bold text-slate-900">0 <span class="text-xs font-normal text-slate-500">Sak</span></div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Urea / NPK</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: INPUT DATA -->
+    <section id="view-input" class="animate-fade-in">
+      <form id="form-penyaluran" class="grid grid-cols-1 lg:grid-cols-12 gap-6" novalidate>
+        <!-- Left Column: Identitas Penerima + Upload KTP -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center gap-2 pb-2 border-b border-slate-100">
+              <i data-lucide="user-check" class="w-5 h-5 text-red-600"></i>
+              <h2 class="text-base font-bold text-slate-900">Data Penerima Manfaat</h2>
+            </div>
+
+            <div>
+              <label for="input-nik" class="block text-xs font-semibold text-slate-700 mb-1">
+                NIK (16 Digit) <span class="text-red-600">*</span>
+              </label>
+              <div class="relative">
+                <input id="input-nik" type="text" inputmode="numeric" maxlength="16" placeholder="Contoh: 3578012345670001"
+                  class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600 transition" />
+                <span id="nik-counter" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-slate-400">0/16</span>
+              </div>
+              <p id="nik-error" class="hidden text-xs text-red-600 mt-1">NIK harus terdiri dari 16 digit angka.</p>
+            </div>
+
+            <div>
+              <label for="input-nama" class="block text-xs font-semibold text-slate-700 mb-1">
+                Nama Lengkap (Sesuai KTP) <span class="text-red-600">*</span>
+              </label>
+              <input id="input-nama" type="text" placeholder="Masukkan nama lengkap penerima"
+                class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600 transition" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="input-hp" class="block text-xs font-semibold text-slate-700 mb-1">No. HP / WhatsApp</label>
+                <input id="input-hp" type="tel" placeholder="08xxxxxxxxxx"
+                  class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600 transition" />
+              </div>
+              <div>
+                <label for="input-kategori" class="block text-xs font-semibold text-slate-700 mb-1">Kategori Penerima</label>
+                <select id="input-kategori" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600 transition">
+                  <option value="Warga Umum">Warga Umum</option>
+                  <option value="Petani">Petani</option>
+                  <option value="Pelaku UMKM">Pelaku UMKM</option>
+                  <option value="Keluarga Penerima Manfaat">Keluarga Penerima Manfaat</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="input-tanggal" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Penyaluran</label>
+                <input id="input-tanggal" type="date"
+                  class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600 transition" />
+              </div>
+              <div>
+                <label for="input-alamat" class="block text-xs font-semibold text-slate-700 mb-1">Alamat / RT-RW / Dusun</label>
+                <input id="input-alamat" type="text" placeholder="Jl. Merdeka RT 02/01"
+                  class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600 transition" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Upload Foto KTP Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div class="flex items-center gap-2">
+                <i data-lucide="id-card" class="w-5 h-5 text-red-600"></i>
+                <h2 class="text-base font-bold text-slate-900">Upload Foto KTP</h2>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+                <input id="toggle-ktp-required" type="checkbox" checked class="rounded text-red-600 focus:ring-red-500" />
+                <span>Wajib</span>
+              </label>
+            </div>
+
+            <div id="ktp-dropzone" class="relative border-2 border-dashed border-slate-300 hover:border-red-400 bg-slate-50/70 rounded-xl p-5 text-center transition cursor-pointer">
+              <input id="input-ktp-file" type="file" accept="image/*" capture="environment" class="hidden" />
+              <div id="ktp-placeholder" class="space-y-2">
+                <div class="w-11 h-11 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+                  <i data-lucide="camera" class="w-5 h-5"></i>
+                </div>
+                <div class="text-sm font-semibold text-slate-700">Klik atau seret foto KTP ke sini</div>
+                <p class="text-xs text-slate-500">Format JPG, PNG, atau WebP. Foto otomatis dikompresi agar ringan.</p>
+              </div>
+
+              <div id="ktp-preview-wrap" class="hidden space-y-3">
+                <div class="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900/5 max-h-52 flex items-center justify-center">
+                  <img id="ktp-preview-img" src="" alt="Preview Foto KTP" class="max-h-52 w-auto object-contain mx-auto" />
+                </div>
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span id="ktp-file-info" class="text-slate-600 font-medium truncate">ktp.jpg</span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="btn-zoom-ktp" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition cursor-pointer">
+                      Perbesar
+                    </button>
+                    <button id="btn-remove-ktp" type="button" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-medium transition cursor-pointer">
+                      Hapus
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Pilihan Daftar Barang -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <div class="flex items-center gap-2">
+                <i data-lucide="shopping-basket" class="w-5 h-5 text-red-600"></i>
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Pilihan Daftar Barang</h2>
+                  <p class="text-xs text-slate-500">Centang barang yang disalurkan dan tentukan jumlahnya</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-select-all-items" type="button" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                  Pilih Semua
+                </button>
+                <button id="btn-clear-items" type="button" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                  Kosongkan
+                </button>
+              </div>
+            </div>
+
+            <!-- Dynamic Product Selection Grid -->
+            <div id="product-selection-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+
+            <!-- Catatan Tambahan -->
+            <div>
+              <label for="input-catatan" class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Keterangan Tambahan (Opsional)</label>
+              <input id="input-catatan" type="text" placeholder="Contoh: Pengambilan tahap 1 / Kelompok Tani Makmur"
+                class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600 transition" />
+            </div>
+
+            <!-- Order Summary & Submit -->
+            <div class="bg-slate-50 rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div class="text-xs font-medium text-slate-500">Ringkasan Pilihan Barang</div>
+                <div id="form-selected-summary" class="text-sm font-semibold text-slate-800 mt-0.5">Belum ada barang dipilih</div>
+                <div class="text-xs text-slate-500 mt-1">
+                  Estimasi Total: <span id="form-total-harga" class="font-bold text-red-700 text-sm">Rp 0</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-reset-form" type="button" class="px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                  Reset
+                </button>
+                <button type="submit" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-red-700 hover:bg-red-800 rounded-xl shadow-sm transition cursor-pointer">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                  <span>Simpan Data</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB 2: DAFTAR & REKAP DATA -->
+    <section id="view-rekap" class="hidden animate-fade-in space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Daftar Penyaluran Tercatat</h2>
+            <p class="text-xs text-slate-500">Filter berdasarkan jenis barang atau cari NIK/Nama, lalu export ke Excel (.xlsx)</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-export-filtered" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Export ke Excel (.xlsx)</span>
+            </button>
+            <button id="btn-clear-all-data" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-xl transition cursor-pointer">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>Hapus Semua</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="search-rekap" type="text" placeholder="Cari NIK, nama penerima, atau alamat..."
+              class="w-full pl-10 pr-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600" />
+          </div>
+          <div id="filter-chips" class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            <button type="button" data-filter="all" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer whitespace-nowrap">Semua</button>
+            <button type="button" data-filter="minyak" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer whitespace-nowrap">Minyak</button>
+            <button type="button" data-filter="sphp" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer whitespace-nowrap">SPHP</button>
+            <button type="button" data-filter="lpg" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer whitespace-nowrap">LPG</button>
+            <button type="button" data-filter="pupuk" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer whitespace-nowrap">Pupuk</button>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                <th class="py-3 px-3.5">Tanggal</th>
+                <th class="py-3 px-3.5">Penerima &amp; NIK</th>
+                <th class="py-3 px-3.5">Barang Dipilih</th>
+                <th class="py-3 px-3.5 text-right">Total Nilai</th>
+                <th class="py-3 px-3.5 text-center">Foto KTP</th>
+                <th class="py-3 px-3.5 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="rekap-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MASTER BARANG -->
+    <section id="view-barang" class="hidden animate-fade-in">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Pengaturan Daftar Barang Subsidi</h2>
+            <p class="text-xs text-slate-500">Sesuaikan harga satuan, batas maksimal per transaksi, atau status aktif barang.</p>
+          </div>
+          <button id="btn-reset-products" type="button" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">
+            Kembalikan Default
+          </button>
+        </div>
+        <div id="master-products-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Preview Foto KTP -->
+  <div id="modal-ktp" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-xl animate-fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="modal-ktp-title" class="text-sm font-bold text-slate-900">Foto KTP Penerima</h3>
+          <p id="modal-ktp-subtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <button id="btn-close-ktp-modal" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 bg-slate-900 flex items-center justify-center min-h-[240px]">
+        <img id="modal-ktp-img" src="" alt="Foto KTP" class="max-h-[70vh] w-auto object-contain rounded-lg" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Identitas Koperasi -->
+  <div id="modal-coop" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900">Identitas Koperasi (KDKMP)</h3>
+        <button id="btn-close-coop-modal" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="coop-name-input" class="block text-xs font-semibold text-slate-700 mb-1">Nama Koperasi / Desa / Kelurahan</label>
+          <input id="coop-name-input" type="text" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600" />
+        </div>
+        <div>
+          <label for="coop-officer-input" class="block text-xs font-semibold text-slate-700 mb-1">Nama Petugas Pendata</label>
+          <input id="coop-officer-input" type="text" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-600" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btn-cancel-coop" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">Batal</button>
+        <button id="btn-save-coop" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-red-700 hover:bg-red-800 rounded-xl cursor-pointer">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Konfirmasi Hapus -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4 animate-fade-in">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-sm font-bold text-slate-900">Konfirmasi Hapus</h3>
+          <p id="confirm-message" class="text-xs text-slate-600 mt-1">Apakah Anda yakin ingin menghapus data ini?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button" class="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">Batal</button>
+        <button id="btn-confirm-ok" type="button" class="px-3.5 py-2 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-xl cursor-pointer">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEYS = {
+        records: 'spps_kdkmp_records_v1',
+        products: 'spps_kdkmp_products_v1',
+        coop: 'spps_kdkmp_coop_v1'
+      };
+
+      const DEFAULT_PRODUCTS = [
+        {
+          id: 'minyak',
+          name: 'Minyak Goreng (MinyaKita)',
+          shortName: 'Minyak',
+          unit: 'Liter',
+          price: 15700,
+          maxQty: 10,
+          variants: ['MinyaKita Pouch 1L', 'MinyaKita Botol 1L', 'Minyak Curah'],
+          color: 'amber',
+          icon: 'droplet',
+          active: true
+        },
+        {
+          id: 'sphp',
+          name: 'Beras SPHP Bulog (5 kg)',
+          shortName: 'SPHP',
+          unit: 'Sak',
+          price: 62500,
+          maxQty: 5,
+          variants: ['Beras SPHP 5 kg', 'Beras Medium Lokal'],
+          color: 'emerald',
+          icon: 'wheat',
+          active: true
+        },
+        {
+          id: 'lpg',
+          name: 'Gas LPG 3 kg Bersubsidi',
+          shortName: 'LPG',
+          unit: 'Tabung',
+          price: 18000,
+          maxQty: 4,
+          variants: ['LPG 3 kg Rumah Tangga', 'LPG 3 kg UMKM'],
+          color: 'sky',
+          icon: 'flame',
+          active: true
+        },
+        {
+          id: 'pupuk',
+          name: 'Pupuk Bersubsidi',
+          shortName: 'Pupuk',
+          unit: 'Sak',
+          price: 112500,
+          maxQty: 10,
+          variants: ['Urea 50 kg', 'NPK Phonska 50 kg', 'Organik Petroganik'],
+          color: 'violet',
+          icon: 'sprout',
+          active: true
+        }
+      ];
+
+      const DEFAULT_COOP = {
+        name: 'Koperasi Desa/Kelurahan Merah Putih — Unit Penyaluran',
+        officer: 'Petugas KDKMP'
+      };
+
+      const SAMPLE_RECORDS = [
+        {
+          id: 'rec-sample-1',
+          tanggal: new Date().toISOString().slice(0, 10),
+          nik: '3578041205850003',
+          nama: 'Siti Aminah',
+          hp: '081234567890',
+          alamat: 'Jl. Melati No. 12, RT 02/01',
+          kategori: 'Warga Umum',
+          items: [
+            { id: 'minyak', name: 'Minyak Goreng (MinyaKita)', shortName: 'Minyak', unit: 'Liter', qty: 2, price: 15700, variant: 'MinyaKita Pouch 1L' },
+            { id: 'sphp', name: 'Beras SPHP Bulog (5 kg)', shortName: 'SPHP', unit: 'Sak', qty: 1, price: 62500, variant: 'Beras SPHP 5 kg' }
+          ],
+          ktpDataUrl: '',
+          ktpFileName: 'Contoh_Data',
+          catatan: 'Pengambilan rutin pekan ini'
+        },
+        {
+          id: 'rec-sample-2',
+          tanggal: new Date().toISOString().slice(0, 10),
+          nik: '3578092308790001',
+          nama: 'Budi Santoso',
+          hp: '085643219876',
+          alamat: 'Dusun Krajan RT 04/02',
+          kategori: 'Petani',
+          items: [
+            { id: 'pupuk', name: 'Pupuk Bersubsidi', shortName: 'Pupuk', unit: 'Sak', qty: 2, price: 112500, variant: 'Urea 50 kg' },
+            { id: 'lpg', name: 'Gas LPG 3 kg Bersubsidi', shortName: 'LPG', unit: 'Tabung', qty: 1, price: 18000, variant: 'LPG 3 kg Rumah Tangga' }
+          ],
+          ktpDataUrl: '',
+          ktpFileName: 'Contoh_Data',
+          catatan: 'Poktan Sumber Makmur'
+        }
+      ];
+
+      // State
+      let products = loadStorage(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
+      let coopInfo = loadStorage(STORAGE_KEYS.coop, DEFAULT_COOP);
+      let records = loadStorage(STORAGE_KEYS.records, SAMPLE_RECORDS);
+      let selectedItemsState = {}; // { [productId]: { selected: bool, qty: number, variant: string } }
+      let currentKtpDataUrl = '';
+      let currentKtpFileName = '';
+      let currentFilter = 'all';
+      let currentSearch = '';
+      let pendingConfirmCallback = null;
+
+      function loadStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return JSON.parse(JSON.stringify(fallback));
+          return JSON.parse(raw);
+        } catch (e) {
+          return JSON.parse(JSON.stringify(fallback));
+        }
+      }
+
+      function saveStorage(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {
+          showToast('Penyimpanan browser penuh, pertimbangkan export ke Excel terlebih dahulu.', 'warning');
+        }
+      }
+
+      function formatRupiah(num) {
+        return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const colors = {
+          success: 'bg-emerald-600 text-white',
+          error: 'bg-red-700 text-white',
+          warning: 'bg-amber-600 text-white',
+          info: 'bg-slate-800 text-white'
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 animate-fade-in ${colors[type] || colors.info}`;
+        toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 3200);
+      }
+
+      function initSelectedItemsState() {
+        const next = {};
+        products.forEach((p) => {
+          const prev = selectedItemsState[p.id];
+          next[p.id] = {
+            selected: prev ? prev.selected : false,
+            qty: prev ? prev.qty : 1,
+            variant: prev && p.variants.includes(prev.variant) ? prev.variant : p.variants[0]
+          };
+        });
+        selectedItemsState = next;
+      }
+
+      function renderStats() {
+        const totals = { minyak: 0, sphp: 0, lpg: 0, pupuk: 0 };
+        records.forEach((rec) => {
+          (rec.items || []).forEach((item) => {
+            if (totals[item.id] !== undefined) {
+              totals[item.id] += Number(item.qty || 0);
+            }
+          });
+        });
+
+        document.getElementById('stat-total-penerima').textContent = records.length;
+        document.getElementById('badge-total-records').textContent = records.length;
+        document.getElementById('stat-minyak').innerHTML = `${totals.minyak} <span class="text-xs font-normal text-slate-500">L</span>`;
+        document.getElementById('stat-sphp').innerHTML = `${totals.sphp} <span class="text-xs font-normal text-slate-500">Sak</span>`;
+        document.getElementById('stat-lpg').innerHTML = `${totals.lpg} <span class="text-xs font-normal text-slate-500">Tbg</span>`;
+        document.getElementById('stat-pupuk').innerHTML = `${totals.pupuk} <span class="text-xs font-normal text-slate-500">Sak</span>`;
+      }
+
+      function renderProductSelection() {
+        const container = document.getElementById('product-selection-list');
+        const activeProducts = products.filter((p) => p.active);
+
+        if (activeProducts.length === 0) {
+          container.innerHTML = `<div class="col-span-full p-6 text-center text-sm text-slate-500 border border-dashed border-slate-300 rounded-xl">Semua barang dinonaktifkan. Aktifkan kembali di tab Master Barang.</div>`;
+          updateFormSummary();
+          return;
+        }
+
+        const badgeBg = {
+          amber: 'bg-amber-100 text-amber-700',
+          emerald: 'bg-emerald-100 text-emerald-700',
+          sky: 'bg-sky-100 text-sky-700',
+          violet: 'bg-violet-100 text-violet-700'
+        };
+
+        container.innerHTML = activeProducts.map((p) => {
+          const st = selectedItemsState[p.id] || { selected: false, qty: 1, variant: p.variants[0] };
+          const subtotal = st.selected ? st.qty * p.price : 0;
+          return `
+            <div class="rounded-xl border p-3.5 transition ${st.selected ? 'item-card-selected' : 'border-slate-200 bg-white hover:border-slate-300'}">
+              <div class="flex items-start justify-between gap-2">
+                <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                  <input type="checkbox" data-prod-check="${p.id}" ${st.selected ? 'checked' : ''} class="mt-1 w-4 h-4 rounded text-red-600 focus:ring-red-500 cursor-pointer" />
+                  <div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-sm font-bold text-slate-900">${escapeHtml(p.shortName)}</span>
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${badgeBg[p.color] || 'bg-slate-100 text-slate-700'}">${escapeHtml(p.unit)}</span>
+                    </div>
+                    <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(p.name)}</div>
+                    <div class="text-xs font-semibold text-slate-700 mt-1">${formatRupiah(p.price)} / ${escapeHtml(p.unit)}</div>
+                  </div>
+                </label>
+                <div class="w-8 h-8 rounded-lg ${badgeBg[p.color] || 'bg-slate-100 text-slate-700'} flex items-center justify-center shrink-0">
+                  <i data-lucide="${p.icon}" class="w-4 h-4"></i>
+                </div>
+              </div>
+
+              ${st.selected ? `
+                <div class="mt-3 pt-3 border-t border-red-200/70 space-y-2.5 animate-fade-in">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis / Varian</label>
+                    <select data-prod-variant="${p.id}" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-red-600">
+                      ${p.variants.map((v) => `<option value="${escapeHtml(v)}" ${v === st.variant ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1">
+                      <button type="button" data-qty-dec="${p.id}" class="w-7 h-7 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer">-</button>
+                      <input type="number" min="1" max="${p.maxQty}" value="${st.qty}" data-qty-input="${p.id}" class="w-14 text-center py-1 text-xs font-bold border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-red-600" />
+                      <button type="button" data-qty-inc="${p.id}" class="w-7 h-7 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                    <div class="text-right">
+                      <div class="text-[10px] text-slate-500">Subtotal (maks ${p.maxQty})</div>
+                      <div class="text-xs font-bold text-red-700">${formatRupiah(subtotal)}</div>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        // Attach listeners
+        container.querySelectorAll('[data-prod-check]').forEach((el) => {
+          el.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-prod-check');
+            selectedItemsState[id].selected = e.target.checked;
+            renderProductSelection();
+          });
+        });
+
+        container.querySelectorAll('[data-prod-variant]').forEach((el) => {
+          el.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-prod-variant');
+            selectedItemsState[id].variant = e.target.value;
+          });
+        });
+
+        container.querySelectorAll('[data-qty-dec]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const id = el.getAttribute('data-qty-dec');
+            if (selectedItemsState[id].qty > 1) {
+              selectedItemsState[id].qty -= 1;
+              renderProductSelection();
+            }
+          });
+        });
+
+        container.querySelectorAll('[data-qty-inc]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const id = el.getAttribute('data-qty-inc');
+            const prod = products.find((x) => x.id === id);
+            if (selectedItemsState[id].qty < (prod ? prod.maxQty : 99)) {
+              selectedItemsState[id].qty += 1;
+              renderProductSelection();
+            } else {
+              showToast(`Maksimal ${prod.maxQty} ${prod.unit} untuk ${prod.shortName}.`, 'info');
+            }
+          });
+        });
+
+        container.querySelectorAll('[data-qty-input]').forEach((el) => {
+          el.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-qty-input');
+            const prod = products.find((x) => x.id === id);
+            let val = parseInt(e.target.value, 10);
+            if (isNaN(val) || val < 1) val = 1;
+            if (prod && val > prod.maxQty) val = prod.maxQty;
+            selectedItemsState[id].qty = val;
+            renderProductSelection();
+          });
+        });
+
+        updateFormSummary();
+        lucide.createIcons();
+      }
+
+      function updateFormSummary() {
+        const chosen = [];
+        let total = 0;
+        products.forEach((p) => {
+          const st = selectedItemsState[p.id];
+          if (p.active && st && st.selected) {
+            chosen.push(`${p.shortName} (${st.qty} ${p.unit})`);
+            total += st.qty * p.price;
+          }
+        });
+        document.getElementById('form-selected-summary').textContent =
+          chosen.length > 0 ? chosen.join(' • ') : 'Belum ada barang dipilih';
+        document.getElementById('form-total-harga').textContent = formatRupiah(total);
+      }
+
+      function renderRekapTable() {
+        const tbody = document.getElementById('rekap-table-body');
+        const filtered = getFilteredRecords();
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="6" class="py-10 text-center text-slate-500">
+                Tidak ada data penyaluran yang cocok dengan filter saat ini.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map((rec) => {
+          const totalVal = (rec.items || []).reduce((acc, it) => acc + (Number(it.qty) * Number(it.price)), 0);
+          const itemBadges = (rec.items || []).map((it) =>
+            `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-medium border border-slate-200">
+              <strong>${escapeHtml(it.shortName)}</strong>: ${it.qty} ${escapeHtml(it.unit)}
+            </span>`
+          ).join(' ');
+
+          const hasKtp = Boolean(rec.ktpDataUrl);
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3 px-3.5 whitespace-nowrap text-slate-600 align-top">${escapeHtml(rec.tanggal)}</td>
+              <td class="py-3 px-3.5 align-top">
+                <div class="font-bold text-slate-900">${escapeHtml(rec.nama)}</div>
+                <div class="text-[11px] font-mono text-slate-500">${escapeHtml(rec.nik)}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(rec.kategori)}${rec.alamat ? ' • ' + escapeHtml(rec.alamat) : ''}</div>
+              </td>
+              <td class="py-3 px-3.5 align-top">
+                <div class="flex flex-wrap gap-1">${itemBadges}</div>
+                ${rec.catatan ? `<div class="text-[11px] text-slate-400 mt-1 italic">${escapeHtml(rec.catatan)}</div>` : ''}
+              </td>
+              <td class="py-3 px-3.5 text-right font-semibold text-slate-900 whitespace-nowrap align-top">${formatRupiah(totalVal)}</td>
+              <td class="py-3 px-3.5 text-center align-top">
+                ${hasKtp
+                  ? `<button type="button" data-view-ktp="${rec.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold border border-emerald-200 cursor-pointer">
+                      <i data-lucide="image" class="w-3.5 h-3.5"></i> Lihat KTP
+                    </button>`
+                  : `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[11px]">${escapeHtml(rec.ktpFileName || 'Tanpa Foto')}</span>`
+                }
+              </td>
+              <td class="py-3 px-3.5 text-center align-top">
+                <button type="button" data-delete-rec="${rec.id}" title="Hapus data" class="p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 transition cursor-pointer">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('[data-view-ktp]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-view-ktp');
+            const rec = records.find((r) => r.id === id);
+            if (rec && rec.ktpDataUrl) {
+              openKtpModal(rec.ktpDataUrl, `KTP — ${rec.nama}`, `NIK: ${rec.nik}`);
+            }
+          });
+        });
+
+        tbody.querySelectorAll('[data-delete-rec]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-delete-rec');
+            const rec = records.find((r) => r.id === id);
+            openConfirmModal(
+              'Hapus Data Penyaluran',
+              `Hapus data atas nama ${rec ? rec.nama : 'penerima ini'}?`,
+              () => {
+                records = records.filter((r) => r.id !== id);
+                saveStorage(STORAGE_KEYS.records, records);
+                renderStats();
+                renderRekapTable();
+                showToast('Data berhasil dihapus.', 'info');
+              }
+            );
+          });
+        });
+
+        lucide.createIcons();
+      }
+
+      function getFilteredRecords() {
+        const q = currentSearch.trim().toLowerCase();
+        return records.filter((rec) => {
+          const matchesFilter =
+            currentFilter === 'all' ||
+            (rec.items || []).some((it) => it.id === currentFilter);
+          const matchesSearch =
+            !q ||
+            (rec.nama || '').toLowerCase().includes(q) ||
+            (rec.nik || '').toLowerCase().includes(q) ||
+            (rec.alamat || '').toLowerCase().includes(q);
+          return matchesFilter && matchesSearch;
+        });
+      }
+
+      function renderMasterProducts() {
+        const grid = document.getElementById('master-products-grid');
+        grid.innerHTML = products.map((p) => `
+          <div class="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/50">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">${escapeHtml(p.name)}</h3>
+                <p class="text-xs text-slate-500">Kode: ${escapeHtml(p.shortName)} • Satuan: ${escapeHtml(p.unit)}</p>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                <input type="checkbox" data-master-active="${p.id}" ${p.active ? 'checked' : ''} class="rounded text-red-600 focus:ring-red-500" />
+                <span>${p.active ? 'Aktif' : 'Nonaktif'}</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Harga Satuan (Rp)</label>
+                <input type="number" min="0" step="500" value="${p.price}" data-master-price="${p.id}"
+                  class="w-full px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-red-600" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Maks. Qty / Transaksi</label>
+                <input type="number" min="1" max="100" value="${p.maxQty}" data-master-max="${p.id}"
+                  class="w-full px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-red-600" />
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        grid.querySelectorAll('[data-master-active]').forEach((el) => {
+          el.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-master-active');
+            const prod = products.find((x) => x.id === id);
+            if (prod) {
+              prod.active = e.target.checked;
+              saveStorage(STORAGE_KEYS.products, products);
+              renderMasterProducts();
+              renderProductSelection();
+              showToast(`${prod.shortName} ${prod.active ? 'diaktifkan' : 'dinonaktifkan'}.`, 'info');
+            }
+          });
+        });
+
+        grid.querySelectorAll('[data-master-price]').forEach((el) => {
+          el.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-master-price');
+            const prod = products.find((x) => x.id === id);
+            if (prod) {
+              prod.price = Math.max(0, parseInt(e.target.value, 10) || 0);
+              saveStorage(STORAGE_KEYS.products, products);
+              renderProductSelection();
+              showToast(`Harga ${prod.shortName} diperbarui.`, 'success');
+            }
+          });
+        });
+
+        grid.querySelectorAll('[data-master-max]').forEach((el) => {
+          el.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-master-max');
+            const prod = products.find((x) => x.id === id);
+            if (prod) {
+              prod.maxQty = Math.max(1, parseInt(e.target.value, 10) || 1);
+              saveStorage(STORAGE_KEYS.products, products);
+              renderProductSelection();
+              showToast(`Batas maksimal ${prod.shortName} diperbarui.`, 'success');
+            }
+          });
+        });
+      }
+
+      // KTP Image Compression & Handling
+      function handleKtpFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Pilih file gambar yang valid (JPG, PNG, atau WebP).', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 800;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            currentKtpDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+            currentKtpFileName = file.name;
+
+            document.getElementById('ktp-preview-img').src = currentKtpDataUrl;
+            document.getElementById('ktp-file-info').textContent = file.name;
+            document.getElementById('ktp-placeholder').classList.add('hidden');
+            document.getElementById('ktp-preview-wrap').classList.remove('hidden');
+            showToast('Foto KTP berhasil dimuat.', 'success');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function clearKtpUpload() {
+        currentKtpDataUrl = '';
+        currentKtpFileName = '';
+        document.getElementById('input-ktp-file').value = '';
+        document.getElementById('ktp-preview-img').src = '';
+        document.getElementById('ktp-placeholder').classList.remove('hidden');
+        document.getElementById('ktp-preview-wrap').classList.add('hidden');
+      }
+
+      // Excel Export (.xlsx via SheetJS with CSV fallback)
+      function exportToExcel(targetRecords) {
+        if (!targetRecords || targetRecords.length === 0) {
+          showToast('Tidak ada data untuk diexport ke Excel.', 'warning');
+          return;
+        }
+
+        const rows = targetRecords.map((rec, idx) => {
+          const qtyMap = { minyak: 0, sphp: 0, lpg: 0, pupuk: 0 };
+          let totalNilai = 0;
+          const ringkasanBarang = (rec.items || []).map((it) => {
+            if (qtyMap[it.id] !== undefined) qtyMap[it.id] += Number(it.qty || 0);
+            totalNilai += Number(it.qty || 0) * Number(it.price || 0);
+            return `${it.shortName} (${it.variant || it.name}): ${it.qty} ${it.unit}`;
+          }).join('; ');
+
+          return {
+            'No': idx + 1,
+            'Tanggal': rec.tanggal,
+            'NIK': rec.nik,
+            'Nama Lengkap': rec.nama,
+            'No. HP': rec.hp || '-',
+            'Alamat': rec.alamat || '-',
+            'Kategori': rec.kategori || '-',
+            'Rincian Barang': ringkasanBarang,
+            'Minyak (Liter)': qtyMap.minyak,
+            'Beras SPHP (Sak)': qtyMap.sphp,
+            'Gas LPG 3kg (Tabung)': qtyMap.lpg,
+            'Pupuk Subsidi (Sak)': qtyMap.pupuk,
+            'Total Nilai (Rp)': totalNilai,
+            'Status Foto KTP': rec.ktpDataUrl ? `Terlampir (${rec.ktpFileName})` : (rec.ktpFileName || 'Belum Ada'),
+            'Catatan': rec.catatan || '-'
+          };
+        });
+
+        const totalMinyak = rows.reduce((s, r) => s + r['Minyak (Liter)'], 0);
+        const totalSphp = rows.reduce((s, r) => s + r['Beras SPHP (Sak)'], 0);
+        const totalLpg = rows.reduce((s, r) => s + r['Gas LPG 3kg (Tabung)'], 0);
+        const totalPupuk = rows.reduce((s, r) => s + r['Pupuk Subsidi (Sak)'], 0);
+        const grandTotal = rows.reduce((s, r) => s + r['Total Nilai (Rp)'], 0);
+
+        const summaryRows = [
+          { 'Keterangan': 'Identitas Koperasi', 'Nilai': coopInfo.name },
+          { 'Keterangan': 'Petugas Pendata', 'Nilai': coopInfo.officer },
+          { 'Keterangan': 'Tanggal Export', 'Nilai': new Date().toLocaleString('id-ID') },
+          { 'Keterangan': 'Total Penerima Manfaat', 'Nilai': rows.length },
+          { 'Keterangan': 'Total Minyak Goreng (Liter)', 'Nilai': totalMinyak },
+          { 'Keterangan': 'Total Beras SPHP (Sak)', 'Nilai': totalSphp },
+          { 'Keterangan': 'Total Gas LPG 3kg (Tabung)', 'Nilai': totalLpg },
+          { 'Keterangan': 'Total Pupuk Subsidi (Sak)', 'Nilai': totalPupuk },
+          { 'Keterangan': 'Total Nilai Penyaluran (Rp)', 'Nilai': grandTotal }
+        ];
+
+        const filename = `SPPS_KDKMP_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+        if (typeof XLSX !== 'undefined') {
+          const wb = XLSX.utils.book_new();
+          const wsData = XLSX.utils.json_to_sheet(rows);
+          wsData['!cols'] = [
+            { wch: 5 }, { wch: 12 }, { wch: 20 }, { wch: 24 }, { wch: 15 },
+            { wch: 26 }, { wch: 18 }, { wch: 40 }, { wch: 14 }, { wch: 16 },
+            { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 22 }, { wch: 25 }
+          ];
+          XLSX.utils.book_append_sheet(wb, wsData, 'Data Penyaluran');
+
+          const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+          wsSummary['!cols'] = [{ wch: 30 }, { wch: 45 }];
+          XLSX.utils.book_append_sheet(wb, wsSummary, 'Rekap Komoditas');
+
+          XLSX.writeFile(wb, filename);
+          showToast(`File ${filename} berhasil diunduh.`, 'success');
+        } else {
+          // CSV Fallback
+          const headers = Object.keys(rows[0]);
+          const csvLines = [
+            headers.join(','),
+            ...rows.map((r) => headers.map((h) => `"${String(r[h]).replace(/"/g, '""')}"`).join(','))
+          ];
+          const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename.replace('.xlsx', '.csv');
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('Export CSV berhasil diunduh.', 'info');
+        }
+      }
+
+      // Modals
+      function openKtpModal(src, title, subtitle) {
+        document.getElementById('modal-ktp-img').src = src;
+        document.getElementById('modal-ktp-title').textContent = title;
+        document.getElementById('modal-ktp-subtitle').textContent = subtitle;
+        document.getElementById('modal-ktp').classList.remove('hidden');
+      }
+
+      function closeKtpModal() {
+        document.getElementById('modal-ktp').classList.add('hidden');
+      }
+
+      function openConfirmModal(title, msg, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = msg;
+        pendingConfirmCallback = onConfirm;
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        pendingConfirmCallback = null;
+        document.getElementById('modal-confirm').classList.add('hidden');
+      }
+
+      function switchTab(tabName) {
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          const isTarget = btn.getAttribute('data-tab') === tabName;
+          btn.classList.toggle('tab-active', isTarget);
+          btn.classList.toggle('tab-inactive', !isTarget);
+        });
+        document.getElementById('view-input').classList.toggle('hidden', tabName !== 'input');
+        document.getElementById('view-rekap').classList.toggle('hidden', tabName !== 'rekap');
+        document.getElementById('view-barang').classList.toggle('hidden', tabName !== 'barang');
+        if (tabName === 'rekap') renderRekapTable();
+        if (tabName === 'barang') renderMasterProducts();
+      }
+
+      function resetForm() {
+        document.getElementById('form-penyaluran').reset();
+        document.getElementById('input-tanggal').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('nik-counter').textContent = '0/16';
+        document.getElementById('nik-error').classList.add('hidden');
+        clearKtpUpload();
+        products.forEach((p) => {
+          selectedItemsState[p.id] = { selected: false, qty: 1, variant: p.variants[0] };
+        });
+        renderProductSelection();
+      }
+
+      // Event Bindings
+      function bindEvents() {
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+        });
+
+        const nikInput = document.getElementById('input-nik');
+        nikInput.addEventListener('input', (e) => {
+          e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16);
+          const len = e.target.value.length;
+          document.getElementById('nik-counter').textContent = `${len}/16`;
+          document.getElementById('nik-error').classList.toggle('hidden', len === 0 || len === 16);
+        });
+
+        // KTP Dropzone
+        const dropzone = document.getElementById('ktp-dropzone');
+        const fileInput = document.getElementById('input-ktp-file');
+        dropzone.addEventListener('click', (e) => {
+          if (e.target.closest('#btn-zoom-ktp') || e.target.closest('#btn-remove-ktp')) return;
+          fileInput.click();
+        });
+        dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropzone.classList.add('border-red-500', 'bg-red-50/40');
+        });
+        dropzone.addEventListener('dragleave', () => {
+          dropzone.classList.remove('border-red-500', 'bg-red-50/40');
+        });
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('border-red-500', 'bg-red-50/40');
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleKtpFile(e.dataTransfer.files[0]);
+          }
+        });
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleKtpFile(e.target.files[0]);
+          }
+        });
+
+        document.getElementById('btn-zoom-ktp').addEventListener('click', () => {
+          if (currentKtpDataUrl) {
+            openKtpModal(currentKtpDataUrl, 'Preview Foto KTP', currentKtpFileName);
+          }
+        });
+        document.getElementById('btn-remove-ktp').addEventListener('click', clearKtpUpload);
+        document.getElementById('btn-close-ktp-modal').addEventListener('click', closeKtpModal);
+        document.getElementById('modal-ktp').addEventListener('click', (e) => {
+          if (e.target.id === 'modal-ktp') closeKtpModal();
+        });
+
+        // Select/Clear all products
+        document.getElementById('btn-select-all-items').addEventListener('click', () => {
+          products.forEach((p) => {
+            if (p.active) selectedItemsState[p.id].selected = true;
+          });
+          renderProductSelection();
+        });
+        document.getElementById('btn-clear-items').addEventListener('click', () => {
+          products.forEach((p) => {
+            selectedItemsState[p.id].selected = false;
+          });
+          renderProductSelection();
+        });
+
+        document.getElementById('btn-reset-form').addEventListener('click', resetForm);
+
+        // Form Submit
+        document.getElementById('form-penyaluran').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nik = document.getElementById('input-nik').value.trim();
+          const nama = document.getElementById('input-nama').value.trim();
+          const hp = document.getElementById('input-hp').value.trim();
+          const kategori = document.getElementById('input-kategori').value;
+          const tanggal = document.getElementById('input-tanggal').value || new Date().toISOString().slice(0, 10);
+          const alamat = document.getElementById('input-alamat').value.trim();
+          const catatan = document.getElementById('input-catatan').value.trim();
+          const ktpRequired = document.getElementById('toggle-ktp-required').checked;
+
+          if (!/^\d{16}$/.test(nik)) {
+            document.getElementById('nik-error').classList.remove('hidden');
+            document.getElementById('input-nik').focus();
+            showToast('NIK harus 16 digit angka.', 'error');
+            return;
+          }
+          if (!nama) {
+            document.getElementById('input-nama').focus();
+            showToast('Nama lengkap penerima wajib diisi.', 'error');
+            return;
+          }
+
+          const chosenItems = [];
+          products.forEach((p) => {
+            const st = selectedItemsState[p.id];
+            if (p.active && st && st.selected) {
+              chosenItems.push({
+                id: p.id,
+                name: p.name,
+                shortName: p.shortName,
+                unit: p.unit,
+                qty: st.qty,
+                price: p.price,
+                variant: st.variant
+              });
+            }
+          });
+
+          if (chosenItems.length === 0) {
+            showToast('Pilih minimal 1 barang dari daftar barang.', 'error');
+            return;
+          }
+
+          if (ktpRequired && !currentKtpDataUrl) {
+            showToast('Silakan upload foto KTP terlebih dahulu.', 'error');
+            return;
+          }
+
+          const newRec = {
+            id: 'rec-' + Date.now(),
+            tanggal,
+            nik,
+            nama,
+            hp,
+            alamat,
+            kategori,
+            items: chosenItems,
+            ktpDataUrl: currentKtpDataUrl,
+            ktpFileName: currentKtpDataUrl ? (currentKtpFileName || 'foto_ktp.jpg') : 'Tanpa Foto',
+            catatan
+          };
+
+          records.unshift(newRec);
+          saveStorage(STORAGE_KEYS.records, records);
+          renderStats();
+          resetForm();
+          showToast(`Data penyaluran untuk ${nama} berhasil disimpan!`, 'success');
+        });
+
+        // Search & Filter Rekap
+        document.getElementById('search-rekap').addEventListener('input', (e) => {
+          currentSearch = e.target.value;
+          renderRekapTable();
+        });
+
+        document.querySelectorAll('.filter-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            currentFilter = chip.getAttribute('data-filter');
+            document.querySelectorAll('.filter-chip').forEach((c) => {
+              const active = c.getAttribute('data-filter') === currentFilter;
+              c.className = active
+                ? 'filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer whitespace-nowrap'
+                : 'filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer whitespace-nowrap';
+            });
+            renderRekapTable();
+          });
+        });
+
+        // Export Buttons
+        document.getElementById('btn-export-header').addEventListener('click', () => exportToExcel(records));
+        document.getElementById('btn-export-filtered').addEventListener('click', () => exportToExcel(getFilteredRecords()));
+
+        // Clear All
+        document.getElementById('btn-clear-all-data').addEventListener('click', () => {
+          if (records.length === 0) {
+            showToast('Daftar data sudah kosong.', 'info');
+            return;
+          }
+          openConfirmModal(
+            'Hapus Semua Data',
+            `Yakin ingin menghapus seluruh ${records.length} data penyaluran? Tindakan ini tidak bisa dibatalkan.`,
+            () => {
+              records = [];
+              saveStorage(STORAGE_KEYS.records, records);
+              renderStats();
+              renderRekapTable();
+              showToast('Seluruh data penyaluran telah dihapus.', 'info');
+            }
+          );
+        });
+
+        // Reset Master Products
+        document.getElementById('btn-reset-products').addEventListener('click', () => {
+          products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+          saveStorage(STORAGE_KEYS.products, products);
+          initSelectedItemsState();
+          renderMasterProducts();
+          renderProductSelection();
+          showToast('Daftar barang dikembalikan ke pengaturan default.', 'info');
+        });
+
+        // Coop Modal
+        document.getElementById('btn-open-coop-modal').addEventListener('click', () => {
+          document.getElementById('coop-name-input').value = coopInfo.name;
+          document.getElementById('coop-officer-input').value = coopInfo.officer;
+          document.getElementById('modal-coop').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-coop-modal').addEventListener('click', () => {
+          document.getElementById('modal-coop').classList.add('hidden');
+        });
+        document.getElementById('btn-cancel-coop').addEventListener('click', () => {
+          document.getElementById('modal-coop').classList.add('hidden');
+        });
+        document.getElementById('btn-save-coop').addEventListener('click', () => {
+          const name = document.getElementById('coop-name-input').value.trim() || DEFAULT_COOP.name;
+          const officer = document.getElementById('coop-officer-input').value.trim() || DEFAULT_COOP.officer;
+          coopInfo = { name, officer };
+          saveStorage(STORAGE_KEYS.coop, coopInfo);
+          document.getElementById('header-coop-name').textContent = coopInfo.name;
+          document.getElementById('modal-coop').classList.add('hidden');
+          showToast('Identitas koperasi diperbarui.', 'success');
+        });
+
+        // Confirm Modal
+        document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirmModal);
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+          if (pendingConfirmCallback) pendingConfirmCallback();
+          closeConfirmModal();
+        });
+      }
+
+      // Boot
+      document.getElementById('header-coop-name').textContent = coopInfo.name;
+      document.getElementById('input-tanggal').value = new Date().toISOString().slice(0, 10);
+      initSelectedItemsState();
+      bindEvents();
+      renderStats();
+      renderProductSelection();
+      lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
